@@ -25,11 +25,13 @@ function getCommitSha() {
   }
 }
 
+const channel = process.env.DEPLOY_CHANNEL ?? 'local'
+
 const buildMeta = {
   version: packageJson.version,
   commitSha: getCommitSha(),
-  deployedAt: process.env.DEPLOYED_AT ?? new Date().toISOString(),
-  channel: process.env.DEPLOY_CHANNEL ?? 'local',
+  deployedAt: process.env.DEPLOYED_AT ?? (channel === 'local' ? 'local' : new Date().toISOString()),
+  channel,
 }
 
 mkdirSync(resolve(rootDir, 'public'), { recursive: true })
