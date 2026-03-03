@@ -1,0 +1,25 @@
+{
+  "projects": {
+    "default": "breweros-dev-oscartirman",
+    "dev": "breweros-dev-oscartirman",
+    "test": "breweros-test-oscartirman",
+    "live": "breweros-live-oscartirman"
+  },
+  "targets": {
+    "breweros-dev-oscartirman": {
+      "hosting": {
+        "dev": ["breweros-dev-oscartirman"]
+      }
+    },
+    "breweros-test-oscartirman": {
+      "hosting": {
+        "test": ["breweros-test-oscartirman"]
+      }
+    },
+    "breweros-live-oscartirman": {
+      "hosting": {
+        "live": ["breweros-live-oscartirman"]
+      }
+    }
+  }
+}

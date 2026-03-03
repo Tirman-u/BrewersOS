@@ -1,0 +1,153 @@
+name: BrewerOS CI/CD
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    if: ${{ github.event_name == 'pull_request' || !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Setup Java (Firestore emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate Firestore rules
+        run: npm run rules:validate
+
+  preview_deploy:
+    name: Preview Deploy
+    needs: verify
+    if: ${{ github.event_name == 'pull_request' && secrets.FIREBASE_SERVICE_ACCOUNT_TEST != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Auth to Google Cloud (test)
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TEST }}
+
+      - name: Build (test mode)
+        env:
+          DEPLOY_CHANNEL: preview
+          DEPLOYED_AT: ${{ github.event.pull_request.updated_at }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run build:test
+
+      - name: Deploy preview channel
+        run: npx firebase hosting:channel:deploy pr-${{ github.event.pull_request.number }} --project test --expires 7d --json | tee preview-deploy.json
+
+      - name: Publish preview build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-build-meta-pr-${{ github.event.pull_request.number }}
+          path: dist/build-meta.json
+
+  live_deploy:
+    name: Live Deploy
+    needs: verify
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]') && secrets.FIREBASE_SERVICE_ACCOUNT_LIVE != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bump patch version
+        id: bump
+        run: |
+          NEW_VERSION=$(npm run --silent version:bump)
+          echo "new_version=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push bumped version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No version changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(release): bump version to ${{ steps.bump.outputs.new_version }} [skip ci]"
+          git push
+
+      - name: Auth to Google Cloud (live)
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LIVE }}
+
+      - name: Build (live mode)
+        env:
+          DEPLOY_CHANNEL: live
+          DEPLOYED_AT: ${{ github.event.head_commit.timestamp }}
+        run: npm run build
+
+      - name: Deploy live hosting and rules
+        run: npx firebase deploy --project live --only hosting:live,firestore:rules --json | tee live-deploy.json
+
+      - name: Publish live build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-build-meta-${{ steps.bump.outputs.new_version }}
+          path: dist/build-meta.json
