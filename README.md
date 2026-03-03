@@ -21,6 +21,7 @@ Use `.env.example` as reference for additional local overrides.
 - Node.js 22+
 - npm 10+
 - Firebase CLI 15+
+- Java 21+ (only for local emulator-based rules validation)
 
 ## Local Setup
 
