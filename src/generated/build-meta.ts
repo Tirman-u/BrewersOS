@@ -1,6 +1,6 @@
 export const BUILD_META = {
   version: '0.1.0',
-  commitSha: '5eb6315ebb0a',
+  commitSha: 'daceb8c2ff13',
   deployedAt: 'local',
   channel: 'local',
 } as const

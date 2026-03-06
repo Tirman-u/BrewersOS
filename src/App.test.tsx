@@ -1,15 +1,28 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/firebase', () => ({
+  firebaseApp: null,
+  auth: null,
+  db: null,
+  storage: null,
+}))
 
 import App from '@/App'
-import { BUILD_META } from '@/generated/build-meta'
 
 describe('App', () => {
-  it('renders the version metadata in about and footer', () => {
+  it('renders login screen when user is not authenticated', async () => {
     render(<App />)
 
-    expect(screen.getByText(/Settings \/ About/i)).toBeInTheDocument()
-    expect(screen.getAllByText(BUILD_META.version).length).toBeGreaterThan(0)
-    expect(screen.getByText(`BrewerOS v${BUILD_META.version}`)).toBeInTheDocument()
+    expect(await screen.findByText(/Sign in to continue/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Create Account/i })).toBeInTheDocument()
+    expect(screen.getByText(/Firebase Auth is not configured in this environment/i)).toBeInTheDocument()
+
+    const submitButton = screen
+      .getAllByRole('button', { name: /Sign In/i })
+      .find((button) => button.getAttribute('type') === 'submit')
+
+    expect(submitButton).toBeDefined()
+    expect(submitButton).toBeDisabled()
   })
 })

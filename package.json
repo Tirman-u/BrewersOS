@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "npm run build:meta && vite",
     "build": "npm run build:meta && tsc -b && vite build",
+    "build:dev": "npm run build:meta && tsc -b && vite build --mode development",
     "build:test": "npm run build:meta && tsc -b && vite build --mode test",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b --pretty false",
@@ -16,7 +17,9 @@
     "preview": "vite preview",
     "build:meta": "node scripts/build/generate-build-meta.mjs",
     "version:bump": "node scripts/release/bump-version.mjs",
+    "deploy:dev": "npm run build:dev && firebase deploy --project dev --only hosting:dev",
     "deploy:preview": "firebase hosting:channel:deploy pr-${PR_NUMBER:-local} --project test --expires 7d",
+    "deploy:test": "npm run build:test && firebase deploy --project test --only hosting:test",
     "deploy:live": "npm run version:bump && npm run build && firebase deploy --project live --only hosting:live,firestore:rules"
   },
   "dependencies": {
@@ -24,9 +27,13 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^12.10.0",
+    "jspdf": "^2.5.2",
     "lucide-react": "^0.576.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-router-dom": "^7.13.1",
+    "recharts": "^2.15.4",
+    "sonner": "^2.0.7",
     "tailwind-merge": "^3.5.0",
     "zod": "^4.3.6"
   },
